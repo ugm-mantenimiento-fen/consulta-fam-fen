@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento de registro – Ficha de Autodiagnóstico FEN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --navy:#1F4E79; --navy-2:#163a5c; --ink:#1f2933; --muted:#5b6670; --line:#e3e7eb; --bg:#f4f6f8; --card:#ffffff;
+    --red:#B91C1C; --red-bg:#FEE2E2; --green:#047857; --green-bg:#D1FAE5; --amber:#B45309; --amber-bg:#FEF3C7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Source Sans 3",system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45}
+  header{background:var(--navy);color:#fff;padding:22px 16px 26px}
+  .wrap{max-width:1080px;margin:0 auto}
+  header .kicker{font-size:13px;letter-spacing:.06em;text-transform:uppercase;opacity:.8;margin:0 0 4px}
+  header h1{font-size:24px;line-height:1.2;margin:0 0 6px;font-weight:700}
+  header p{margin:0;opacity:.9;font-size:15px}
+  main{padding:0 16px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+  .filters{box-shadow:0 6px 20px rgba(16,42,67,.12);margin-top:-14px;position:relative;border:0}
+  .filters .hint{margin:0 0 12px;font-size:16px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .grid label{display:block;font-weight:600;font-size:14px;margin-bottom:4px}
+  select,input{width:100%;font:inherit;font-size:16px;padding:9px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+  select:focus,input:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(31,78,121,.15)}
+  .status{font-size:14px;color:var(--muted);margin-top:10px;min-height:20px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .kpi .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .kpi .l{font-size:14px;color:var(--muted)}
+  .kpi.ok .v{color:var(--green)} .kpi.pend .v{color:var(--red)} .kpi.pct .v{color:var(--navy)}
+  .bar{height:10px;background:#E5E9EE;border-radius:999px;overflow:hidden;margin-top:8px}
+  .bar > i{display:block;height:100%;background:var(--green);border-radius:999px}
+  h2{font-size:18px;margin:0 0 10px}
+  .head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+  .head h2{margin:0}
+  .btn{font:inherit;font-weight:700;font-size:15px;background:var(--navy);color:#fff;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;white-space:nowrap}
+  .btn:hover{background:var(--navy-2)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .tbl{width:100%;overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:15px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#F0F4F8;font-weight:700;font-size:14px;position:sticky;top:0}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  td.cod{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;white-space:nowrap}
+  tr.click{cursor:pointer} tr.click:hover td{background:#F7F9FB}
+  .tag{display:inline-block;font-weight:700;font-size:13px;border-radius:999px;padding:2px 10px;white-space:nowrap}
+  .tag.ok{background:var(--green-bg);color:var(--green)}
+  .tag.pend{background:var(--red-bg);color:var(--red)}
+  .mini{display:inline-block;width:70px;height:7px;background:#E5E9EE;border-radius:999px;overflow:hidden;vertical-align:middle;margin-left:8px}
+  .mini > i{display:block;height:100%;background:var(--green)}
+  .more{font-size:14px;color:var(--muted);margin:10px 0 0}
+  .note{background:#EFF6FF;border:1px solid #BFDBFE;border-left:5px solid var(--navy);border-radius:10px;padding:12px 16px;margin-top:14px;font-size:15px}
+  .note p{margin:0} .note p + p{margin-top:6px}
+  footer{font-size:13px;color:var(--muted);text-align:center;padding:0 16px 28px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr 1fr}.kpis{grid-template-columns:1fr 1fr}header h1{font-size:21px}}
+  @media (max-width:420px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="kicker">Programa de mantenimiento FEN 2026-2027</p>
+    <h1>Seguimiento del registro de la Ficha de Autodiagnóstico</h1>
+    <p>Locales educativos focalizados por el programa FEN</p>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="card filters">
+      <p class="hint">Elige tu <b>región</b> y tu <b>UGEL</b> para ver qué locales ya registraron su ficha y cuáles están pendientes.</p>
+      <div class="grid">
+        <div><label for="fReg">Región / DRE</label><select id="fReg"><option value="">Todas</option></select></div>
+        <div><label for="fUgel">UGEL</label><select id="fUgel"><option value="">Todas</option></select></div>
+        <div><label for="fEst">Estado</label>
+          <select id="fEst"><option value="">Todos</option><option value="P">Solo pendientes</option><option value="R">Solo registrados</option></select></div>
+        <div><label for="fTxt">Código de local</label><input id="fTxt" inputmode="numeric" placeholder="Ej.: 000019" autocomplete="off"></div>
+      </div>
+      <div class="status" id="st">Cargando información…</div>
+    </div>
+
+    <div class="kpis" id="kpis" hidden>
+      <div class="kpi"><div class="v" id="kTot">0</div><div class="l">Locales focalizados</div></div>
+      <div class="kpi ok"><div class="v" id="kReg">0</div><div class="l">Ficha registrada</div></div>
+      <div class="kpi pend"><div class="v" id="kPen">0</div><div class="l">Pendientes</div></div>
+      <div class="kpi pct"><div class="v" id="kPct">0 %</div><div class="l">Avance</div><div class="bar"><i id="kBar" style="width:0"></i></div></div>
+    </div>
+
+    <div class="card" id="resumen" hidden>
+      <h2 id="resTit">Avance por región</h2>
+      <div class="tbl"><table id="resTbl"></table></div>
+    </div>
+
+    <div class="card" id="lista" hidden>
+      <div class="head">
+        <h2 id="lisTit">Locales</h2>
+        <button class="btn" id="btnXls" type="button">⬇ Descargar listado (Excel)</button>
+      </div>
+      <div class="tbl"><table id="lisTbl"></table></div>
+      <p class="more" id="lisMore"></p>
+    </div>
+
+    <div class="note">
+      <p><b>Ficha registrada</b>: el local envió al menos una Ficha de Autodiagnóstico FEN. Si el local envió más de una, se considera la <b>primera</b>.</p>
+      <p>La información se actualiza a partir del día siguiente al envío de la ficha. Si tienes dudas, comunícate con el sectorista de tu UGEL o DRE.</p>
+    </div>
+  </div>
+</main>
+<footer id="foot"></footer>
+
+<script>
+/* =========================  CONFIGURACIÓN  ========================= */
+// 1) Enlace CSV publicado de la pestaña con el listado de locales FOCALIZADOS FEN
+const CSV_FOCAL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTq9iqZ0lM4yOZJS0Vuv9TGjtnv5bz2Xuci02YILHSCQf3X01WPUZRHrKpyDQzoux9sqEdPbl4MgkkV/pub?gid=1700172720&single=true&output=csv";
+// 2) Enlace CSV publicado de la base de fichas (el mismo que usa la página de consulta)
+const CSV_BASE  = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTq9iqZ0lM4yOZJS0Vuv9TGjtnv5bz2Xuci02YILHSCQf3X01WPUZRHrKpyDQzoux9sqEdPbl4MgkkV/pub?output=csv";
+const MAX_FILAS = 500;   // filas que se muestran en pantalla (la descarga trae todas)
+/* =================================================================== */
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const key = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const normCod = s => String(s || "").replace(/\D/g, "").replace(/^0+/, "");
+const padCod = s => { const n = normCod(s); return n ? n.padStart(6, "0") : ""; };
+const fmtN = n => n.toLocaleString("es-PE");
+const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 : 0;
+
+function parseDate(s){
+  if (!s) return null;
+  const t = String(s).trim();
+  const m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) return new Date(+m[3], +m[2]-1, +m[1], +(m[4]||0), +(m[5]||0), +(m[6]||0));
+  const d = new Date(t.replace(" ", "T"));
+  return isNaN(d) ? null : d;
+}
+const fmtDate = d => d ? d.toLocaleDateString("es-PE", {day:"2-digit", month:"2-digit", year:"numeric"}) : "";
+
+// Busca la columna por su nombre, sin importar mayúsculas, tildes o espacios
+function findCol(keys, tests, exclude){
+  const ks = keys.map(k => [k, key(k)]);
+  for (const t of tests){
+    const hit = ks.find(([, n]) => (typeof t === "string" ? n === t : t.test(n)) && !(exclude && exclude.test(n)));
+    if (hit) return hit[0];
+  }
+  return null;
+}
+
+let FOCAL = [];   // {cod, ie, region, ugel, prov, dist, fecha, estado}
+let VIEW = [];
+
+function buildFocal(rows){
+  const keys = rows.length ? Object.keys(rows[0]) : [];
+  const c = {
+    cod:    findCol(keys, ["codlocal", "codigolocal", "codigodelocal", "codigodelocaleducativo", /codlocal|codigo.*local/]),
+    ie:     findCol(keys, ["nombreie", "ie", "iiee", "institucioneducativa", /nombre.*(ie|iiee|institucion)/, /institucion/, /nombre/]),
+    region: findCol(keys, ["region", "dre", /region/, /^dre/], /ugel/),
+    ugel:   findCol(keys, ["ugel", "dreugel", /ugel/]),
+    prov:   findCol(keys, ["provincia", /provincia/]),
+    dist:   findCol(keys, ["distrito", /distrito/])
+  };
+  if (!c.cod) throw new Error("No se encontró la columna de código de local en el listado de focalizados.");
+  const seen = new Map(), out = [];
+  for (const r of rows){
+    const k = normCod(r[c.cod]);
+    if (!k) continue;
+    const ieTxt = ((c.ie ? r[c.ie] : "") || "").trim();
+    if (seen.has(k)){            // mismo local en varias filas: se juntan los nombres de IE
+      const o = seen.get(k);
+      if (ieTxt && !o.ie.includes(ieTxt)) o.ie = o.ie ? o.ie + " / " + ieTxt : ieTxt;
+      continue;
+    }
+    const o = {k, cod: padCod(k), region: ((c.region ? r[c.region] : "") || "").trim(),
+              ugel: ((c.ugel ? r[c.ugel] : "") || "").trim(), prov: c.prov ? r[c.prov] : "", dist: c.dist ? r[c.dist] : ""};
+    o.ie = ieTxt; seen.set(k, o); out.push(o);
+  }
+  return out;
+}
+
+function buildBase(rows){
+  const keys = rows.length ? Object.keys(rows[0]) : [];
+  const cCod = findCol(keys, ["codlocal", "1codigodelocaleducativo", "codigodelocaleducativo", "codigolocal", /codigo.*local/]);
+  const cFec = findCol(keys, ["submissiontime", "fecha", "fechadellenado", /submission/, /fecha/]);
+  if (!cCod) throw new Error("No se encontró la columna de código de local en la base de fichas.");
+  const first = new Map();   // código → fecha del primer envío
+  for (const r of rows){
+    const k = normCod(r[cCod]); if (!k) continue;
+    const d = cFec ? parseDate(r[cFec]) : null;
+    if (!first.has(k)) first.set(k, d);
+    else { const p = first.get(k); if (d && (!p || d < p)) first.set(k, d); }
+  }
+  return first;
+}
+
+function fill(sel, values, keep){
+  const cur = keep ? sel.value : "";
+  sel.innerHTML = '<option value="">Todas</option>' + values.map(v => `<option>${esc(v)}</option>`).join("");
+  if (values.includes(cur)) sel.value = cur;
+}
+const uniq = a => [...new Set(a.filter(Boolean))].sort((x, y) => x.localeCompare(y, "es"));
+
+function refreshUgel(){
+  const reg = $("fReg").value;
+  fill($("fUgel"), uniq(FOCAL.filter(r => !reg || r.region === reg).map(r => r.ugel)), true);
+}
+
+function apply(){
+  const reg = $("fReg").value, ugel = $("fUgel").value, est = $("fEst").value;
+  const qc = normCod($("fTxt").value);
+  const scope = FOCAL.filter(r => (!reg || r.region === reg) && (!ugel || r.ugel === ugel));
+
+  // Indicadores (según región/UGEL elegida)
+  const nReg = scope.filter(r => r.estado === "R").length;
+  $("kTot").textContent = fmtN(scope.length);
+  $("kReg").textContent = fmtN(nReg);
+  $("kPen").textContent = fmtN(scope.length - nReg);
+  const p = pct(nReg, scope.length);
+  $("kPct").textContent = p.toLocaleString("es-PE") + " %";
+  $("kBar").style.width = p + "%";
+  $("kpis").hidden = false;
+
+  // Resumen: por región, o por UGEL si ya se eligió región
+  const by = reg ? "ugel" : "region";
+  if (ugel){ $("resumen").hidden = true; }
+  else {
+    const g = new Map();
+    for (const r of scope){ const k = r[by] || "(sin dato)"; const o = g.get(k) || {t:0, r:0}; o.t++; if (r.estado === "R") o.r++; g.set(k, o); }
+    const rows = [...g.entries()].sort((a, b) => pct(a[1].r, a[1].t) - pct(b[1].r, b[1].t) || a[0].localeCompare(b[0], "es"));
+    $("resTit").textContent = reg ? `Avance por UGEL – ${reg}` : "Avance por región";
+    $("resTbl").innerHTML = `<thead><tr><th>${reg ? "UGEL" : "Región / DRE"}</th><th class="n">Focalizados</th><th class="n">Registrados</th><th class="n">Pendientes</th><th class="n">Avance</th></tr></thead><tbody>` +
+      rows.map(([k, o]) => { const pp = pct(o.r, o.t);
+        return `<tr class="click" data-k="${esc(k)}"><td>${esc(k)}</td><td class="n">${fmtN(o.t)}</td><td class="n">${fmtN(o.r)}</td><td class="n">${fmtN(o.t - o.r)}</td><td class="n">${pp.toLocaleString("es-PE")} %<span class="mini"><i style="width:${pp}%"></i></span></td></tr>`; }).join("") + "</tbody>";
+    $("resumen").hidden = rows.length < 1;
+    $("resTbl").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => {
+      if (reg){ $("fUgel").value = tr.dataset.k; } else { $("fReg").value = tr.dataset.k; refreshUgel(); }
+      apply(); $("lista").scrollIntoView({behavior: "smooth"});
+    });
+  }
+
+  // Listado
+  VIEW = scope.filter(r => (!est || r.estado === est) &&
+      (!qc || r.k.includes(qc)))
+    .sort((a, b) => (a.estado === b.estado ? 0 : a.estado === "P" ? -1 : 1) || a.ugel.localeCompare(b.ugel, "es") || a.cod.localeCompare(b.cod));
+  const hasPD = FOCAL.some(r => r.prov || r.dist);
+  $("lisTit").textContent = `Locales (${fmtN(VIEW.length)})` + (ugel ? ` – ${ugel}` : reg ? ` – ${reg}` : "");
+  $("lisTbl").innerHTML = `<thead><tr><th>Código local</th><th>Institución educativa</th>${hasPD ? "<th>Provincia</th><th>Distrito</th>" : ""}<th>UGEL</th><th>Estado</th><th>Fecha de envío</th></tr></thead><tbody>` +
+    VIEW.slice(0, MAX_FILAS).map(r => `<tr><td class="cod">${r.cod}</td><td>${esc(r.ie)}</td>${hasPD ? `<td>${esc(r.prov)}</td><td>${esc(r.dist)}</td>` : ""}<td>${esc(r.ugel)}</td><td>${r.estado === "R" ? '<span class="tag ok">Registrada</span>' : '<span class="tag pend">Pendiente</span>'}</td><td class="n">${fmtDate(r.fecha)}</td></tr>`).join("") + "</tbody>";
+  $("lisMore").textContent = VIEW.length > MAX_FILAS ? `Se muestran ${fmtN(MAX_FILAS)} de ${fmtN(VIEW.length)} locales. Descarga el Excel para ver el listado completo, o elige tu UGEL.` :
+    VIEW.length ? "" : "No hay locales con estos filtros.";
+  $("btnXls").disabled = !VIEW.length;
+  $("lista").hidden = false;
+
+  const u = new URLSearchParams(); if (reg) u.set("region", reg); if (ugel) u.set("ugel", ugel); if (est) u.set("estado", est);
+  history.replaceState(null, "", location.pathname + (u.toString() ? "?" + u : ""));
+}
+
+function download(){
+  const data = VIEW.map(r => ({
+    "Código local": r.cod, "Institución educativa": r.ie, "Región / DRE": r.region,
+    ...(FOCAL.some(x => x.prov || x.dist) ? {"Provincia": r.prov, "Distrito": r.dist} : {}),
+    "UGEL": r.ugel, "Estado": r.estado === "R" ? "Registrada" : "Pendiente", "Fecha de envío": fmtDate(r.fecha)
+  }));
+  const ws = XLSX.utils.json_to_sheet(data);
+  ws["!cols"] = Object.keys(data[0]).map(h => ({wch: h === "Institución educativa" ? 45 : h === "UGEL" || h === "Región / DRE" ? 26 : 16}));
+  ws["!autofilter"] = {ref: ws["!ref"]};
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Seguimiento");
+  const lugar = ($("fUgel").value || $("fReg").value || "todas").replace(/[^\wÁÉÍÓÚÑáéíóúñ]+/g, "_");
+  const hoy = new Date(); const f = `${hoy.getFullYear()}${String(hoy.getMonth()+1).padStart(2,"0")}${String(hoy.getDate()).padStart(2,"0")}`;
+  XLSX.writeFile(wb, `Seguimiento_Ficha_FEN_${lugar}_${f}.xlsx`);
+}
+
+function getCSV(url){
+  return new Promise((res, rej) => Papa.parse(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(),
+    {download: true, header: true, skipEmptyLines: true, complete: r => res(r.data), error: rej}));
+}
+
+async function load(){
+  const ps = new URLSearchParams(location.search);
+  const uF = ps.get("focal") || CSV_FOCAL, uB = ps.get("csv") || CSV_BASE;
+  if (uF.startsWith("PEGAR_")){ $("st").textContent = "Falta configurar el enlace CSV del listado de focalizados (variable CSV_FOCAL)."; return; }
+  try{
+    const [rf, rb] = await Promise.all([getCSV(uF), getCSV(uB)]);
+    FOCAL = buildFocal(rf);
+    const first = buildBase(rb);
+    let last = null;
+    for (const r of FOCAL){
+      if (first.has(r.k)){ r.estado = "R"; r.fecha = first.get(r.k); } else { r.estado = "P"; r.fecha = null; }
+    }
+    for (const d of first.values()) if (d && (!last || d > last)) last = d;
+    fill($("fReg"), uniq(FOCAL.map(r => r.region)));
+    if (ps.get("region")) $("fReg").value = ps.get("region");
+    refreshUgel();
+    if (ps.get("ugel")) $("fUgel").value = ps.get("ugel");
+    if (ps.get("estado")) $("fEst").value = ps.get("estado");
+    $("st").textContent = `${fmtN(FOCAL.length)} locales focalizados cargados.`;
+    $("foot").textContent = last ? `Información con fichas recibidas hasta el ${fmtDate(last)}.` : "";
+    apply();
+  } catch(e){
+    $("st").textContent = "No se pudo cargar la información. " + (e && e.message ? e.message : "Intenta nuevamente en unos minutos.");
+  }
+}
+
+$("fReg").addEventListener("change", () => { refreshUgel(); apply(); });
+$("fUgel").addEventListener("change", apply);
+$("fEst").addEventListener("change", apply);
+let tmr; $("fTxt").addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(apply, 200); });
+$("btnXls").addEventListener("click", download);
+load();
+</script>
+</body>
+</html>
